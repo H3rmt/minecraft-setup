@@ -414,7 +414,9 @@ force-gamemode=true
 enforce-secure-profile=true
 EOF
 
-  echo "eula=true" > "$SERVER_DIR/eula.txt"
+  write_file "$SERVER_DIR/eula.txt" <<'EULA'
+eula=true
+EULA
 
 }
 
