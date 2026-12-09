@@ -3,12 +3,14 @@ set -euo pipefail
 
 # Prefix shell-generated messages only; child-process output stays untouched.
 echo() {
+  local message="$*"
+  message="${message#"${message%%[![:space:]]*}"}"
   if [[ -t 1 ]]; then
     printf '\033[1;34m==>\033[0m '
   else
     printf '==> '
   fi
-  builtin echo "$@"
+  builtin echo "$message"
 }
 
 usage() {
@@ -153,7 +155,7 @@ ensure_packages() {
     echo "  Installing mcrcon (remote mc console)"
     local tmp
     tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' RETURN
+    trap '[[ -z "${tmp:-}" ]] || rm -rf -- "$tmp"; trap - RETURN' RETURN
     wget "https://github.com/Tiiffi/mcrcon/releases/download/v$MCRCON_VERSION/mcrcon-$MCRCON_VERSION-linux-x86-64-static.zip" -qO "$tmp/mcrcon.zip"
     unzip "$tmp/mcrcon.zip" -d "$tmp/unpacked"
     install -m 0755 "$tmp/unpacked/mcrcon-$MCRCON_VERSION-linux-x86-64-static/mcrcon" /usr/local/bin/mcrcon
@@ -189,7 +191,7 @@ install_restic_from_github() {
 
   asset="restic_${tag#v}_linux_${arch}.bz2"
   tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' RETURN
+  trap '[[ -z "${tmp:-}" ]] || rm -rf -- "$tmp"; trap - RETURN' RETURN
   wget -q "https://github.com/restic/restic/releases/download/${tag}/${asset}" -O "$tmp/$asset" || {
     echo "  Failed to download $asset from GitHub" >&2
     return 1
@@ -437,7 +439,7 @@ install_neoforge() {
   local tmp stage old_libraries jar base sha1 old_moved=false
   tmp="$(mktemp -d)"
   stage=""
-  trap 'rm -rf "$tmp"; [[ -z "$stage" ]] || rm -rf "$stage"' RETURN
+  trap '[[ -z "${tmp:-}" ]] || rm -rf -- "$tmp"; [[ -z "${stage:-}" ]] || rm -rf -- "$stage"; trap - RETURN' RETURN
 
   cd "$tmp"
 
@@ -703,12 +705,14 @@ write_file "$BACKUP_SCRIPT" <<EOF
 set -euo pipefail
 cd "${SERVER_DIR}"
 echo() {
+  local message="\$*"
+  message="\${message#"\${message%%[![:space:]]*}"}"
   if [[ -t 1 ]]; then
     printf '\033[1;34m==>\033[0m '
   else
     printf '==> '
   fi
-  builtin echo "\$@"
+  builtin echo "\$message"
 }
 
 restart_server=false
