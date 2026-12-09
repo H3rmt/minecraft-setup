@@ -39,8 +39,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 SERVER_DIR="/opt/minecraft"
 if [[ $EUID -ne 0 ]]; then
+  export SCRIPT_DISPLAY="${SCRIPT_DISPLAY:-$0}"
   exec sudo -E bash "$SCRIPT_PATH" "$@"
 fi
+SCRIPT_DISPLAY="${SCRIPT_DISPLAY:-$0}"
 mkdir -p "$SERVER_DIR"
 cd "$SERVER_DIR"
 
@@ -870,7 +872,7 @@ case "$command" in
       exit 2
     fi
     with_server_stopped true install_server_steps
-    echo "Server is running. Use '$SCRIPT_PATH status' to check status or '$SCRIPT_PATH logs' to follow logs."
+    echo "Server is running. Use '$SCRIPT_DISPLAY status' to check status or '$SCRIPT_DISPLAY logs' to follow logs."
     ;;
   install-mods)
     if [[ $# -gt 0 ]]; then
