@@ -21,6 +21,7 @@ Commands:
   install              Run the complete server installation
   install-mods         Install mods using the pinned mods.lock.tsv
   update-mods          Refresh the mod lock and install updated mods
+  config-git           Commit current config changes to local Git history
   logs [journal args]  Follow the server's systemd journal
   backup <restic args> Run restic with the configured backup repository
   status               Show the Minecraft server service status
@@ -133,6 +134,10 @@ ensure_packages() {
   command -v jq > /dev/null || {
     echo "Installing jq"
     apt-get install -y jq
+  }
+  command -v git > /dev/null || {
+    echo "Installing git"
+    apt-get install -y git
   }
   command -v micro > /dev/null || {
     echo "Installing micro (text editor)"
@@ -816,6 +821,48 @@ fix_permissions() {
   chmod 755 "$SCRIPT_PATH"
 }
 
+run_as_minecraft() {
+  runuser -u "$RUN_USER" -- env HOME="$SERVER_DIR" "$@"
+}
+
+config_git() {
+  local config_dir="$SERVER_DIR/config"
+  if ! command -v git > /dev/null; then
+    echo "Git is not installed; run install first" >&2
+    return 1
+  fi
+  if ! id "$RUN_USER" > /dev/null 2>&1; then
+    echo "Minecraft user does not exist; run install first" >&2
+    return 1
+  fi
+  if [[ ! -d "$config_dir" ]]; then
+    echo "Config directory not found; start the server first" >&2
+    return 1
+  fi
+
+  if ! run_as_minecraft git config --global --get-all safe.directory |
+      grep -Fqx "$config_dir"; then
+    run_as_minecraft git config --global --add safe.directory "$config_dir"
+  fi
+  if ! run_as_minecraft git -C "$config_dir" rev-parse --git-dir > /dev/null 2>&1; then
+    run_as_minecraft git -C "$config_dir" init
+  fi
+
+  if ! run_as_minecraft git -C "$config_dir" config --local --get user.name > /dev/null; then
+    run_as_minecraft git -C "$config_dir" config --local user.name "Minecraft Server"
+  fi
+  if ! run_as_minecraft git -C "$config_dir" config --local --get user.email > /dev/null; then
+    run_as_minecraft git -C "$config_dir" config --local user.email "minecraft@localhost"
+  fi
+
+  run_as_minecraft git -C "$config_dir" add --all
+  if run_as_minecraft git -C "$config_dir" diff --cached --quiet; then
+    echo "Config unchanged; nothing to commit"
+  else
+    run_as_minecraft git -C "$config_dir" commit -m "Config snapshot $(date --iso-8601=seconds)"
+  fi
+}
+
 # ---------- commands ----------
 
 server_update_exit_notice() {
@@ -887,6 +934,13 @@ case "$command" in
       exit 2
     fi
     with_server_stopped false update_mods
+    ;;
+  config-git)
+    if [[ $# -gt 0 ]]; then
+      usage >&2
+      exit 2
+    fi
+    config_git
     ;;
   logs)
     exec journalctl -fu "${SERVICE_NAME}.service" "$@"
