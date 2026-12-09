@@ -859,7 +859,8 @@ config_git() {
   if run_as_minecraft git -C "$config_dir" diff --cached --quiet; then
     echo "Config unchanged; nothing to commit"
   else
-    run_as_minecraft git -C "$config_dir" commit -m "Config snapshot $(date --iso-8601=seconds)"
+    echo "Opening micro to enter the config snapshot commit message"
+    run_as_minecraft env GIT_EDITOR=micro git -C "$config_dir" commit
   fi
 }
 
