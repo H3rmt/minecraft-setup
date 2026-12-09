@@ -22,6 +22,7 @@ Commands:
   install-mods         Install mods using the pinned mods.lock.tsv
   update-mods          Refresh the mod lock and install updated mods
   config-git [git args] Run Git in the config directory as minecraft
+  console [commands]   Open the authenticated Minecraft RCON console
   logs [journal args]  Follow the server's systemd journal
   backup <restic args> Run restic with the configured backup repository
   status               Show the Minecraft server service status
@@ -935,6 +936,18 @@ case "$command" in
     ;;
   config-git)
     config_git "$@"
+    ;;
+  console)
+    if ! command -v mcrcon > /dev/null; then
+      echo "mcrcon is not installed; run install first" >&2
+      exit 1
+    fi
+    if [[ ! -r "$SERVER_DIR/mcrcon.pass" ]]; then
+      echo "RCON password not found: $SERVER_DIR/mcrcon.pass (run install first)" >&2
+      exit 1
+    fi
+    exec env MCRCON_HOST=127.0.0.1 MCRCON_PORT=25575 \
+      MCRCON_PASS="$(<"$SERVER_DIR/mcrcon.pass")" mcrcon "$@"
     ;;
   logs)
     exec journalctl -fu "${SERVICE_NAME}.service" "$@"
