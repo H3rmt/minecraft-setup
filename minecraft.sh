@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Prefix all output (including child-process output) so logs are attributable.
-exec > >(sed -u 's/^/[minecraft] /') 2> >(sed -u 's/^/[minecraft] /' >&2)
+# Prefix shell-generated messages only; child-process output stays untouched.
+echo() {
+  if [[ -t 1 ]]; then
+    printf '\033[1;34m==>\033[0m '
+  else
+    printf '==> '
+  fi
+  builtin echo "$@"
+}
 
 usage() {
   cat <<EOF
@@ -694,7 +701,14 @@ write_file "$BACKUP_SCRIPT" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd "${SERVER_DIR}"
-exec > >(sed -u 's/^/[minecraft] /') 2> >(sed -u 's/^/[minecraft] /' >&2)
+echo() {
+  if [[ -t 1 ]]; then
+    printf '\033[1;34m==>\033[0m '
+  else
+    printf '==> '
+  fi
+  builtin echo "\$@"
+}
 
 restart_server=false
 start_if_needed() {
