@@ -121,38 +121,38 @@ ensure_packages() {
 
   apt-get update -qq
   command -v wget > /dev/null || {
-    echo "  Installing wget"
+    echo "Installing wget"
     apt-get install -y wget
   }
   command -v bzip2 > /dev/null || {
-    echo "  Installing bzip2"
+    echo "Installing bzip2"
     apt-get install -y bzip2
   }
   command -v jq > /dev/null || {
-    echo "  Installing jq"
+    echo "Installing jq"
     apt-get install -y jq
   }
   command -v micro > /dev/null || {
-    echo "  Installing micro (text editor)"
+    echo "Installing micro (text editor)"
     apt-get install -y micro
   }
   command -v restic > /dev/null || {
-    echo "  Installing restic (backups)"
+    echo "Installing restic (backups)"
     if ! apt-get install -y restic; then
       install_restic_from_github
     fi
   }
   command -v unzip > /dev/null || {
-    echo "  Installing unzip"
+    echo "Installing unzip"
     apt-get install -y unzip
   }
   command -v openssl > /dev/null || {
-    echo "  Installing openssl"
+    echo "Installing openssl"
     apt-get install -y openssl
   }
 
   command -v mcrcon > /dev/null || {
-    echo "  Installing mcrcon (remote mc console)"
+    echo "Installing mcrcon (remote mc console)"
     local tmp
     tmp="$(mktemp -d)"
     trap '[[ -z "${tmp:-}" ]] || rm -rf -- "$tmp"; trap - RETURN' RETURN
@@ -173,19 +173,19 @@ install_restic_from_github() {
     s390x) arch=s390x ;;
     riscv64) arch=riscv64 ;;
     *)
-      echo "  No restic GitHub binary available for architecture: $(uname -m)" >&2
+      echo "No restic GitHub binary available for architecture: $(uname -m)" >&2
       return 1
       ;;
   esac
 
-  echo "  apt could not install restic; downloading the official GitHub release"
+  echo "apt could not install restic; downloading the official GitHub release"
   release="$(wget -qO- https://api.github.com/repos/restic/restic/releases/latest)" || {
-    echo "  Failed to query the latest restic release on GitHub" >&2
+    echo "Failed to query the latest restic release on GitHub" >&2
     return 1
   }
   tag="$(jq -r '.tag_name // empty' <<< "$release")"
   if [[ ! "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
-    echo "  Could not determine the latest restic release from GitHub" >&2
+    echo "Could not determine the latest restic release from GitHub" >&2
     return 1
   fi
 
@@ -193,21 +193,21 @@ install_restic_from_github() {
   tmp="$(mktemp -d)"
   trap '[[ -z "${tmp:-}" ]] || rm -rf -- "$tmp"; trap - RETURN' RETURN
   wget -q "https://github.com/restic/restic/releases/download/${tag}/${asset}" -O "$tmp/$asset" || {
-    echo "  Failed to download $asset from GitHub" >&2
+    echo "Failed to download $asset from GitHub" >&2
     return 1
   }
   wget -q "https://github.com/restic/restic/releases/download/${tag}/SHA256SUMS" -O "$tmp/SHA256SUMS" || {
-    echo "  Failed to download restic checksums from GitHub" >&2
+    echo "Failed to download restic checksums from GitHub" >&2
     return 1
   }
   checksum="$(awk -v asset="$asset" '$2 == asset { print $1; exit }' "$tmp/SHA256SUMS")"
   if [[ ! "$checksum" =~ ^[[:xdigit:]]{64}$ ]]; then
-    echo "  No valid SHA-256 checksum found for $asset" >&2
+    echo "No valid SHA-256 checksum found for $asset" >&2
     return 1
   fi
   printf '%s  %s\n' "$checksum" "$tmp/$asset" | sha256sum -c - || return 1
   if ! command -v bzip2 > /dev/null; then
-    echo "  bzip2 is required to unpack the restic GitHub binary" >&2
+    echo "bzip2 is required to unpack the restic GitHub binary" >&2
     return 1
   fi
   bzip2 -dc "$tmp/$asset" > "$tmp/restic" || return 1
@@ -353,13 +353,13 @@ write_file() {
   cat > "$tmp"
   if [[ ! -e "$file" ]]; then
     mv "$tmp" "$file"
-    echo "  Created $file"
+    echo "Created $file"
   elif diff -u --label "$file (current)" --label "$file (new)" --color=always "$file" "$tmp"; then
     rm -f "$tmp"
-    echo "  Unchanged $file"
+    echo "Unchanged $file"
   else
     mv "$tmp" "$file"
-    echo "  Updated $file"
+    echo "Updated $file"
   fi
 }
 
@@ -368,16 +368,16 @@ download_verified() {
   local url="$1" dest="$2" algo="$3" expected="$4" actual
   if ! wget -q "$url" -O "$dest"; then
     rm -f "$dest"
-    echo "    Download failed for $dest" >&2
+    echo "Download failed for $dest" >&2
     return 1
   fi
 
   actual="$("${algo}sum" "$dest" | cut -d' ' -f1)"
   if [[ "$actual" != "$expected" ]]; then
     rm -f "$dest"
-    echo "    Checksum mismatch for $dest" >&2
-    echo "     > expected: $expected" >&2
-    echo "     > actual:   $actual" >&2
+    echo "Checksum mismatch for $dest" >&2
+    echo "> expected: $expected" >&2
+    echo "> actual:   $actual" >&2
     return 1
   fi
 }
@@ -398,7 +398,7 @@ EOF
   if [[ ! -f "$SERVER_DIR/mcrcon.pass" ]]; then
     openssl rand -hex 18 > "$SERVER_DIR/mcrcon.pass"
     chmod 600 "$SERVER_DIR/mcrcon.pass"
-    echo "  Generated mcrcon password in $SERVER_DIR/mcrcon.pass"
+    echo "Generated mcrcon password in $SERVER_DIR/mcrcon.pass"
   fi
 
   write_file "$SERVER_DIR/server.properties" <<EOF
@@ -448,7 +448,7 @@ install_neoforge() {
   sha1="$(wget -qO- "${base}.sha1" | cut -d' ' -f1)"
 
   if ! download_verified "$base" "$tmp/$jar" sha1 "$sha1"; then
-    echo "  stopping installer!"
+    echo "stopping installer!"
     return 1
   fi
 
@@ -498,14 +498,14 @@ install_mods() {
 
     if [[ -f "$MODS_DIR/$filename" ]] &&
         [[ "$(sha256sum "$MODS_DIR/$filename" | cut -d' ' -f1)" == "$hash" ]]; then
-      echo "  Mod $filename OK, skipping"
+      echo "Mod $filename OK, skipping"
       continue
     fi
 
-    echo "  Downloading $filename"
+      echo "Downloading $filename"
     staged="$stage_dir/$filename"
     if ! download_verified "$url" "$staged" sha256 "$hash"; then
-      echo "  Failed to download or verify $filename" >&2
+      echo "Failed to download or verify $filename" >&2
       failed=1
     fi
   done < "$MODS_FILE"
@@ -583,10 +583,10 @@ LOCK_HEADER
 
     if [[ -z "$hash" ]]; then
       staged="$stage_dir/$filename"
-      echo "  Downloading $filename to refresh its lock entry"
+      echo "Downloading $filename to refresh its lock entry"
       if ! wget -q "$url" -O "$staged"; then
         rm -f -- "$staged"
-        echo "  Download failed for $url" >&2
+        echo "Download failed for $url" >&2
         failed=1
         continue
       fi
@@ -678,7 +678,7 @@ install_backups() {
   if [[ ! -f "$BACKUP_PASS" ]]; then
     openssl rand -hex 32 > "$BACKUP_PASS"
     chmod 600 "$BACKUP_PASS"
-    echo "  Generated restic password in $BACKUP_PASS, SAVE A COPY ELSEWHERE"
+    echo "Generated restic password in $BACKUP_PASS, SAVE A COPY ELSEWHERE"
   fi
 
   # Repo settings: edit this file to switch to a remote repo (sftp:, s3:, ...)
