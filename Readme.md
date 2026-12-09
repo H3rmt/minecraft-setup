@@ -23,6 +23,7 @@ Run `./minecraft.sh update-mods` to download the listed mods and refresh the loc
 Server data lives in `/opt/minecraft`; `server.conf`, `mods.urls`, and
 `mods.lock.tsv` live beside the script.
 
-Useful commands: `status`, `logs`, `console`, `backup`, and
+Useful commands: `status`, `logs`, `console`, `backup`, `console <command?>` (for example, `./minecraft console tp player 12 12 12`), and
 `config-git <git arguments>` (for example, `./minecraft.sh config-git status`).
+
 Run `./minecraft.sh` with no arguments to see the full command list.
