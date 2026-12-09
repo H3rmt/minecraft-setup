@@ -23,10 +23,12 @@ if [[ $# -eq 0 ]]; then
   exit 0
 fi
 
-SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+SERVER_DIR="/opt/minecraft"
 if [[ $EUID -ne 0 ]]; then
-  exec sudo -E bash "${SERVER_DIR}/$(basename "${BASH_SOURCE[0]}")" "$@"
+  exec sudo -E bash "$SCRIPT_PATH" "$@"
 fi
+mkdir -p "$SERVER_DIR"
 cd "$SERVER_DIR"
 
 SERVER_CONFIG="$SERVER_DIR/server.conf"
@@ -622,8 +624,10 @@ UMask=0027
 
 # Filesystem: everything read-only except the data paths
 ProtectSystem=strict
-ReadWritePaths=${SERVER_DIR}
-ReadOnlyPaths=${SERVER_DIR}/minecraft.sh ${SERVER_DIR}/server.conf ${SERVER_DIR}/mods.urls ${SERVER_DIR}/mods.lock.tsv ${SERVER_DIR}/mods ${SERVER_DIR}/libraries ${SERVER_DIR}/user_jvm_args.txt ${SERVER_DIR}/server.properties ${SERVER_DIR}/eula.txt
+ProtectHome=true
+ReadWritePaths=${SERVER_DIR}/world ${SERVER_DIR}/logs ${SERVER_DIR}/crash-reports ${SERVER_DIR}/config ${SERVER_DIR}/ops.json ${SERVER_DIR}/whitelist.json ${SERVER_DIR}/banned-players.json ${SERVER_DIR}/banned-ips.json ${SERVER_DIR}/usercache.json
+ReadOnlyPaths=${SERVER_DIR}/mods ${SERVER_DIR}/libraries ${SERVER_DIR}/user_jvm_args.txt ${SERVER_DIR}/server.properties ${SERVER_DIR}/eula.txt
+InaccessiblePaths=${SCRIPT_PATH} ${SERVER_DIR}/server.conf ${SERVER_DIR}/mods.urls ${SERVER_DIR}/mods.lock.tsv ${SERVER_DIR}/mcrcon.pass ${BACKUP_DIR}
 PrivateTmp=true
 PrivateDevices=true
 
@@ -760,20 +764,29 @@ EOF
 
 fix_permissions() {
   echo "Fixing permissions"
+  local ro=(mods libraries user_jvm_args.txt server.properties eula.txt) p
 
   mkdir -p "$SERVER_DIR/world" "$SERVER_DIR/logs" "$SERVER_DIR/crash-reports" "$SERVER_DIR/config"
+  for p in ops.json whitelist.json banned-players.json banned-ips.json usercache.json; do
+    [[ -e "$SERVER_DIR/$p" ]] || printf '[]\n' > "$SERVER_DIR/$p"
+  done
   chown -R "$RUN_USER:$RUN_USER" "$SERVER_DIR"
 
   # The server directory itself: traversable by the group only
   chmod 750 "$SERVER_DIR"
 
   # Code and config: root-owned, group-readable, not writable by the service
-  local ro=(minecraft.sh server.conf mods.urls mods.lock.tsv mods libraries user_jvm_args.txt server.properties eula.txt mcrcon.pass)
-  local p
   for p in "${ro[@]}"; do
     [[ -e "$SERVER_DIR/$p" ]] || continue
     chown -R "root:$RUN_USER" "$SERVER_DIR/$p"
     chmod -R u+rwX,g=rX,o= "$SERVER_DIR/$p"
+  done
+
+  # Installer inputs are root-only; the Minecraft service does not need them.
+  for p in server.conf mods.urls mods.lock.tsv mcrcon.pass; do
+    [[ -e "$SERVER_DIR/$p" ]] || continue
+    chown root:root "$SERVER_DIR/$p"
+    chmod 600 "$SERVER_DIR/$p"
   done
 
   chown root:root "$BACKUP_DIR"
