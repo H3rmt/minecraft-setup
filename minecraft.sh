@@ -1,6 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+usage() {
+  cat <<EOF
+Usage: $(basename "${BASH_SOURCE[0]}") <command> [arguments]
+
+Commands:
+  install              Run the complete server installation
+  install-mods         Install mods using the pinned mods.lock.tsv
+  update-mods          Refresh the mod lock and install updated mods
+  logs [journal args]  Follow the server's systemd journal
+  backup <restic args> Run restic with the configured backup repository
+  status               Show the Minecraft server service status
+  start                Start the Minecraft server service
+  stop                 Stop the Minecraft server service
+  restart              Restart the Minecraft server service
+EOF
+}
+
+if [[ $# -eq 0 ]]; then
+  usage
+  exit 0
+fi
+
 SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ $EUID -ne 0 ]]; then
   exec sudo -E bash "${SERVER_DIR}/$(basename "${BASH_SOURCE[0]}")" "$@"
@@ -805,22 +827,6 @@ install_server_steps() {
   systemctl enable "${SERVICE_NAME}.service"
 }
 
-usage() {
-  cat <<EOF
-Usage: $(basename "${BASH_SOURCE[0]}") <command> [arguments]
-
-Commands:
-  install              Run the complete server installation (default)
-  install-mods         Install mods using the pinned mods.lock.tsv
-  update-mods          Refresh the mod lock and install updated mods
-  logs [journal args]  Follow the server's systemd journal
-  backup <restic args> Run restic with the configured backup repository
-  start                Start the Minecraft server service
-  stop                 Stop the Minecraft server service
-  restart              Restart the Minecraft server service
-EOF
-}
-
 command="${1:-install}"
 if [[ $# -gt 0 ]]; then
   shift
@@ -869,6 +875,13 @@ case "$command" in
       exit 2
     fi
     systemctl start "${SERVICE_NAME}.service"
+    ;;
+  status)
+    if [[ $# -gt 0 ]]; then
+      usage >&2
+      exit 2
+    fi
+    systemctl status "${SERVICE_NAME}.service"
     ;;
   stop)
     if [[ $# -gt 0 ]]; then
