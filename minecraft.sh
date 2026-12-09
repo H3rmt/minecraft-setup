@@ -637,12 +637,11 @@ TimeoutStopSec=120
 StandardInput=null
 UMask=0027
 
-# Filesystem: everything read-only except the data paths
+# The server can write its full directory, but cannot access backups.
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=${SERVER_DIR}/world ${SERVER_DIR}/logs ${SERVER_DIR}/crash-reports ${SERVER_DIR}/config ${SERVER_DIR}/ops.json ${SERVER_DIR}/whitelist.json ${SERVER_DIR}/banned-players.json ${SERVER_DIR}/banned-ips.json ${SERVER_DIR}/usercache.json
-ReadOnlyPaths=${SERVER_DIR}/mods ${SERVER_DIR}/libraries ${SERVER_DIR}/user_jvm_args.txt ${SERVER_DIR}/server.properties ${SERVER_DIR}/eula.txt
-InaccessiblePaths=${SERVER_DIR}/mcrcon.pass ${BACKUP_DIR}
+ReadWritePaths=${SERVER_DIR}
+InaccessiblePaths=${BACKUP_DIR}
 PrivateTmp=true
 PrivateDevices=true
 
@@ -789,9 +788,10 @@ EOF
 
 fix_permissions() {
   echo "Fixing permissions"
-  local ro=(mods libraries user_jvm_args.txt server.properties eula.txt) p
+  local p
 
-  mkdir -p "$SERVER_DIR/world" "$SERVER_DIR/logs" "$SERVER_DIR/crash-reports" "$SERVER_DIR/config"
+  mkdir -p "$SERVER_DIR/world" "$SERVER_DIR/logs" "$SERVER_DIR/crash-reports" \
+    "$SERVER_DIR/config" "$SERVER_DIR/defaultconfigs"
   for p in ops.json whitelist.json banned-players.json banned-ips.json usercache.json; do
     [[ -e "$SERVER_DIR/$p" ]] || printf '[]\n' > "$SERVER_DIR/$p"
   done
@@ -799,13 +799,6 @@ fix_permissions() {
 
   # The server directory itself: traversable by the group only
   chmod 750 "$SERVER_DIR"
-
-  # Code and config: root-owned, group-readable, not writable by the service
-  for p in "${ro[@]}"; do
-    [[ -e "$SERVER_DIR/$p" ]] || continue
-    chown -R "root:$RUN_USER" "$SERVER_DIR/$p"
-    chmod -R u+rwX,g=rX,o= "$SERVER_DIR/$p"
-  done
 
   # Installer inputs are root-only; the Minecraft service does not need them.
   for p in server.conf mods.urls mods.lock.tsv; do
@@ -877,7 +870,7 @@ case "$command" in
       exit 2
     fi
     with_server_stopped true install_server_steps
-    echo "Server is running; view with journalctl -fu '${SERVICE_NAME}.service'"
+    echo "Server is running. Use '$SCRIPT_PATH status' to check status or '$SCRIPT_PATH logs' to follow logs."
     ;;
   install-mods)
     if [[ $# -gt 0 ]]; then
