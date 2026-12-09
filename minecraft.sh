@@ -21,7 +21,7 @@ Commands:
   install              Run the complete server installation
   install-mods         Install mods using the pinned mods.lock.tsv
   update-mods          Refresh the mod lock and install updated mods
-  config-git           Commit current config changes to local Git history
+  config-git [git args] Run Git in the config directory as minecraft
   logs [journal args]  Follow the server's systemd journal
   backup <restic args> Run restic with the configured backup repository
   status               Show the Minecraft server service status
@@ -854,14 +854,11 @@ config_git() {
   if ! run_as_minecraft git -C "$config_dir" config --local --get user.email > /dev/null; then
     run_as_minecraft git -C "$config_dir" config --local user.email "minecraft@localhost"
   fi
-
-  run_as_minecraft git -C "$config_dir" add --all
-  if run_as_minecraft git -C "$config_dir" diff --cached --quiet; then
-    echo "Config unchanged; nothing to commit"
-  else
-    echo "Opening micro to enter the config snapshot commit message"
-    run_as_minecraft env GIT_EDITOR=micro git -C "$config_dir" commit
+  if ! run_as_minecraft git -C "$config_dir" config --local --get core.editor > /dev/null; then
+    run_as_minecraft git -C "$config_dir" config --local core.editor micro
   fi
+
+  run_as_minecraft git -C "$config_dir" "$@"
 }
 
 # ---------- commands ----------
@@ -937,11 +934,7 @@ case "$command" in
     with_server_stopped false update_mods
     ;;
   config-git)
-    if [[ $# -gt 0 ]]; then
-      usage >&2
-      exit 2
-    fi
-    config_git
+    config_git "$@"
     ;;
   logs)
     exec journalctl -fu "${SERVICE_NAME}.service" "$@"
