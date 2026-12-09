@@ -33,7 +33,8 @@ if [[ $# -eq 0 ]]; then
   exit 0
 fi
 
-SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 SERVER_DIR="/opt/minecraft"
 if [[ $EUID -ne 0 ]]; then
   exec sudo -E bash "$SCRIPT_PATH" "$@"
@@ -41,9 +42,9 @@ fi
 mkdir -p "$SERVER_DIR"
 cd "$SERVER_DIR"
 
-SERVER_CONFIG="$SERVER_DIR/server.conf"
-MODS_FILE="$SERVER_DIR/mods.urls"
-MODS_LOCK_FILE="$SERVER_DIR/mods.lock.tsv"
+SERVER_CONFIG="$SCRIPT_DIR/server.conf"
+MODS_FILE="$SCRIPT_DIR/mods.urls"
+MODS_LOCK_FILE="$SCRIPT_DIR/mods.lock.tsv"
 
 create_default_files() {
   if [[ ! -e "$SERVER_CONFIG" && ! -L "$SERVER_CONFIG" ]]; then
@@ -639,7 +640,7 @@ ProtectSystem=strict
 ProtectHome=true
 ReadWritePaths=${SERVER_DIR}/world ${SERVER_DIR}/logs ${SERVER_DIR}/crash-reports ${SERVER_DIR}/config ${SERVER_DIR}/ops.json ${SERVER_DIR}/whitelist.json ${SERVER_DIR}/banned-players.json ${SERVER_DIR}/banned-ips.json ${SERVER_DIR}/usercache.json
 ReadOnlyPaths=${SERVER_DIR}/mods ${SERVER_DIR}/libraries ${SERVER_DIR}/user_jvm_args.txt ${SERVER_DIR}/server.properties ${SERVER_DIR}/eula.txt
-InaccessiblePaths=${SCRIPT_PATH} ${SERVER_DIR}/server.conf ${SERVER_DIR}/mods.urls ${SERVER_DIR}/mods.lock.tsv ${SERVER_DIR}/mcrcon.pass ${BACKUP_DIR}
+InaccessiblePaths=${SERVER_DIR}/mcrcon.pass ${BACKUP_DIR}
 PrivateTmp=true
 PrivateDevices=true
 
@@ -803,10 +804,10 @@ fix_permissions() {
   done
 
   # Installer inputs are root-only; the Minecraft service does not need them.
-  for p in server.conf mods.urls mods.lock.tsv mcrcon.pass; do
-    [[ -e "$SERVER_DIR/$p" ]] || continue
-    chown root:root "$SERVER_DIR/$p"
-    chmod 600 "$SERVER_DIR/$p"
+  for p in server.conf mods.urls mods.lock.tsv; do
+    [[ -e "$SCRIPT_DIR/$p" ]] || continue
+    chown root:root "$SCRIPT_DIR/$p"
+    chmod 600 "$SCRIPT_DIR/$p"
   done
 
   chown root:root "$BACKUP_DIR"
