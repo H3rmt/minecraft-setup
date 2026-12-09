@@ -87,6 +87,10 @@ ensure_packages() {
     echo "  Installing wget"
     apt-get install -y wget
   }
+  command -v bzip2 > /dev/null || {
+    echo "  Installing bzip2"
+    apt-get install -y bzip2
+  }
   command -v jq > /dev/null || {
     echo "  Installing jq"
     apt-get install -y jq
