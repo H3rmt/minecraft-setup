@@ -72,7 +72,7 @@ MINECRAFT_MAX_PLAYERS="12"
 MINECRAFT_DIFFICULTY="easy"
 
 # Backup schedule and retention policy
-BACKUP_SCHEDULE="*-*-* 05,16,18,20,22:00:00"
+BACKUP_SCHEDULE="*-*-* 05:00:00"
 BACKUP_KEEP="--keep-within 3d --keep-daily 7 --keep-weekly 4 --keep-monthly 2"
 SERVER_CONFIG_DEFAULTS
     echo "Created $SERVER_CONFIG"
@@ -100,6 +100,13 @@ if [[ ! -r "$SERVER_CONFIG" ]]; then
 fi
 # shellcheck disable=SC1090
 source "$SERVER_CONFIG"
+
+# The previous default ran backups five times per day. Migrate that legacy
+# default in memory so reinstalling updates the timer without changing a
+# schedule that an administrator explicitly customized.
+if [[ "${BACKUP_SCHEDULE:-}" == "*-*-* 05,16,18,20,22:00:00" ]]; then
+  BACKUP_SCHEDULE="*-*-* 05:00:00"
+fi
 
 MODS_DIR="$SERVER_DIR/mods"
 SERVICE_NAME="minecraft"
@@ -732,12 +739,10 @@ start_if_needed() {
 }
 trap start_if_needed EXIT
 
-if [[ "\$(date +%H)" == "05" ]]; then
-  restart_server=true
-  echo "Stopping Server..."
-  systemctl stop ${SERVICE_NAME}.service
-  echo "Server stopped"
-fi
+restart_server=true
+echo "Stopping Server..."
+systemctl stop ${SERVICE_NAME}.service
+echo "Server stopped"
 
 paths=()
 for p in mods world config ops.json whitelist.json banned-players.json banned-ips.json; do
@@ -886,6 +891,8 @@ with_server_stopped() {
   trap server_update_exit_notice EXIT
   "$@"
 
+  # Mod updates pass start_after=false: restore the server only if it was
+  # active before the update. Install passes true to start a new server.
   if [[ "$was_running" == true || "$start_after" == true ]]; then
     systemctl start "${SERVICE_NAME}.service"
     echo "Started ${SERVICE_NAME}.service"

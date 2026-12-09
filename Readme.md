@@ -19,6 +19,13 @@ https://cdn.modrinth.com/data/gvQqBUqZ/versions/DDUrRVCA/lithium-neoforge-0.15.4
 ```
 
 Run `./minecraft.sh update-mods` to download the listed mods and refresh the lock file.
+It stops the server while updating, then starts it again only if it was running
+before the command.
+
+The installer schedules one backup per day at 05:00 (Europe/Berlin), with up to
+10 minutes of timer jitter. The server is stopped before the backup and started
+again afterward, including if the backup fails. `BACKUP_SCHEDULE` in
+`server.conf` can be changed to adjust the schedule.
 
 Server data lives in `/opt/minecraft`; `server.conf`, `mods.urls`, and
 `mods.lock.tsv` live beside the script.
