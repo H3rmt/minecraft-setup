@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Prefix all output (including child-process output) so logs are attributable.
+exec > >(sed -u 's/^/[minecraft] /') 2> >(sed -u 's/^/[minecraft] /' >&2)
+
 usage() {
   cat <<EOF
 Usage: $(basename "${BASH_SOURCE[0]}") <command> [arguments]
@@ -689,6 +692,7 @@ write_file "$BACKUP_SCRIPT" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd "${SERVER_DIR}"
+exec > >(sed -u 's/^/[minecraft] /') 2> >(sed -u 's/^/[minecraft] /' >&2)
 
 restart_server=false
 start_if_needed() {
@@ -792,8 +796,8 @@ fix_permissions() {
   chown root:root "$BACKUP_DIR"
 
   # Keep the script root-owned but executable so its sudo wrapper remains usable.
-  chown root:root "${BASH_SOURCE[0]}"
-  chmod 755 "${BASH_SOURCE[0]}"
+  chown root:root "$SCRIPT_PATH"
+  chmod 755 "$SCRIPT_PATH"
 }
 
 # ---------- commands ----------
