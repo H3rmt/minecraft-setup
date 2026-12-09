@@ -97,7 +97,9 @@ ensure_packages() {
   }
   command -v restic > /dev/null || {
     echo "  Installing restic (backups)"
-    apt-get install -y restic
+    if ! apt-get install -y restic; then
+      install_restic_from_github
+    fi
   }
   command -v unzip > /dev/null || {
     echo "  Installing unzip"
@@ -117,6 +119,58 @@ ensure_packages() {
     unzip "$tmp/mcrcon.zip" -d "$tmp/unpacked"
     install -m 0755 "$tmp/unpacked/mcrcon-$MCRCON_VERSION-linux-x86-64-static/mcrcon" /usr/local/bin/mcrcon
   }
+}
+
+install_restic_from_github() {
+  local arch release tag asset tmp checksum
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64) arch=arm64 ;;
+    armv7l|armv6l) arch=arm ;;
+    i386|i486|i586|i686) arch=386 ;;
+    ppc64le) arch=ppc64le ;;
+    s390x) arch=s390x ;;
+    riscv64) arch=riscv64 ;;
+    *)
+      echo "  No restic GitHub binary available for architecture: $(uname -m)" >&2
+      return 1
+      ;;
+  esac
+
+  echo "  apt could not install restic; downloading the official GitHub release"
+  release="$(wget -qO- https://api.github.com/repos/restic/restic/releases/latest)" || {
+    echo "  Failed to query the latest restic release on GitHub" >&2
+    return 1
+  }
+  tag="$(jq -r '.tag_name // empty' <<< "$release")"
+  if [[ ! "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+    echo "  Could not determine the latest restic release from GitHub" >&2
+    return 1
+  fi
+
+  asset="restic_${tag#v}_linux_${arch}.bz2"
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' RETURN
+  wget -q "https://github.com/restic/restic/releases/download/${tag}/${asset}" -O "$tmp/$asset" || {
+    echo "  Failed to download $asset from GitHub" >&2
+    return 1
+  }
+  wget -q "https://github.com/restic/restic/releases/download/${tag}/SHA256SUMS" -O "$tmp/SHA256SUMS" || {
+    echo "  Failed to download restic checksums from GitHub" >&2
+    return 1
+  }
+  checksum="$(awk -v asset="$asset" '$2 == asset { print $1; exit }' "$tmp/SHA256SUMS")"
+  if [[ ! "$checksum" =~ ^[[:xdigit:]]{64}$ ]]; then
+    echo "  No valid SHA-256 checksum found for $asset" >&2
+    return 1
+  fi
+  printf '%s  %s\n' "$checksum" "$tmp/$asset" | sha256sum -c - || return 1
+  if ! command -v bzip2 > /dev/null; then
+    echo "  bzip2 is required to unpack the restic GitHub binary" >&2
+    return 1
+  fi
+  bzip2 -dc "$tmp/$asset" > "$tmp/restic" || return 1
+  install -m 0755 "$tmp/restic" /usr/local/bin/restic || return 1
 }
 
 java_major() {
